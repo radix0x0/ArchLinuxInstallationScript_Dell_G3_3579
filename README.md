@@ -14,7 +14,7 @@ Arch Linux installation scripts and configuration profile tailored for the **Del
 ## Live Dry-Run Preview
 
 <p align="center">
-  <img src="./assets/demo-preview.svg" alt="Arch Dell G3 3579 — Live Dry-Run Preview" width="100%">
+  <img src="./assets/demo-preview.svg" alt="Arch Dell G3 3579 - Live Dry-Run Preview" width="100%">
 </p>
 
 ## Architecture
