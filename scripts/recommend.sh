@@ -1,128 +1,69 @@
-#!/bin/env bash
-# File : recommend.sh
+#!/usr/bin/env bash
+# File: recommend.sh
+# Stage 3 (Post-boot): Mirror refresh, user setup, Xorg, Intel graphics, and KDE Plasma.
 
-systemctl enable NetworkManager.service
-systemctl start NetworkManager.service
-
-echo Connect to the Internet 
-nmtui
-
-
-
-echo  " Updating Mirrors Using reflector (Last 10 Recently Synchronised HTTPS mirrors sorted By Download Speed )  "
-pacman -S reflector
-
-reflector --verbose --protocol https --latest 10 --sort rate --save /etc/pacman.d/mirrorlist
-
-
-
-
-echo  General Recommendations And Installation Of Apps 
-
-#Adding A  New User 
-echo "-----------------------------------------------------------------"
-echo ""
-echo "			 ADDING A USER NAME 				 "
-echo ""	
-echo "-------------------------------------------------------------------"
-
-
-read -p "Enter User Name : " user_name 
-useradd -m $user_name
-
-echo "To Check Whether The User Has Been Added or not (Check User Name , Should Be The Last Entry)" 
-sleep 2
-passwd -Sa
-
-echo "------------------------------------------------------------------"
-echo ""
-echo " 			ENTER USER PASSWORD 				"
-echo ""
-echo "---------------------------------------------------------------------"
-
-passwd $user_name
-
-
-# Privilege Elevation 
-pacman -S sudo vi  reflector 
-
-#Adding a User to Wheel Group
-
-
-echo "----------------------------------------------------------------------------------------"
-echo ""
-echo "      Adding $user_name to the Wheel Group (Privilege Elevation for User (sudo )) "
-echo ""
-echo "--------------------------------------------------------------------------------------------"
-sleep 4
-
-usermod --append --groups wheel $user_name
-
-sleep 3
-
-echo "Uncomment Wheel Group (Using visudo Command , Use Del to Delete # and then Press Esc and enter :wq and then press enter "
-
-visudo 
-
-
-
-
-#DISPLAY SERVER 
-
-echo  " choosing Display "
-sleep 1 
-
-#XORG  -X WINDOW SERVER
-
-sudo pacman -S xorg-server xorg-apps
-
-#DRIVER INSTALLTION 
-
-echo " Please Identify Your Card (Ignore The Nvidia One For Now )"
-lspci | grep -e VGA -e 3D 
-
-sudo pacman -S xf86-video-intel mesa 
-
-
-echo "" 
-echo ""
-echo ""
-echo "------------------------------------------------------------------------------------------"
-echo                                        Skipping Nvidia For Now 
-echo ""
-echo ""
-echo "--------------------------------------------------------------------------------------------"
-
-
-# DESKTOP Environments 
-
-echo ""
-echo ""
-echo "-----------------------------------------------------------------------------------"
-echo ""
-echo Downloading KDE
-echo ""
-echo "-----------------------------------------------------------------------------------------" 
-
-sleep 3
-
-
-
-sudo pacman -S plasma-desktop sddm plasma xdg-user-dirs 
-sudo systemctl enable sddm.service
-sudo systemctl enable NetworkManager.service
-
-sudo pacman -Sy archlinux-keyring 
-
-
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-bash "$SCRIPT_DIR/applications.sh"
+CONFIG_DIR="$(dirname "$SCRIPT_DIR")/config"
 
-echo "Reboot Now Or Install More Stuff "
-sleep 2
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/common.sh"
 
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
 
+Stage 3 post-boot setup for Dell G3 3579: NetworkManager, reflector mirrors,
+non-root wheel user creation, Xorg + Intel video, KDE Plasma, and applications.sh.
 
+Options:
+  -n, --dry-run   Print commands without executing them
+  -h, --help      Show this help message and exit
+EOF
+}
 
+parse_common_args usage "$@"
+load_config "$CONFIG_DIR/install.env"
 
+USERNAME="${USERNAME:-matrix}"
+
+log "Enabling and starting NetworkManager..."
+run_cmd systemctl enable NetworkManager.service
+run_cmd systemctl start NetworkManager.service
+
+log "Installing reflector, sudo, and vi..."
+run_cmd pacman -S --needed reflector sudo vi
+
+log "Updating pacman mirrorlist via reflector..."
+run_cmd reflector --verbose --protocol https --latest 10 --sort rate --save /etc/pacman.d/mirrorlist
+
+if ! id "$USERNAME" &>/dev/null; then
+    log "Creating user '$USERNAME' and adding to wheel group..."
+    run_cmd useradd -m -G wheel "$USERNAME"
+    log "Set password for '$USERNAME':"
+    run_cmd passwd "$USERNAME"
+    log "Ensure '%wheel ALL=(ALL:ALL) ALL' is uncommented in /etc/sudoers."
+    run_cmd visudo
+else
+    log "User '$USERNAME' already exists; ensuring wheel group membership..."
+    run_cmd usermod -aG wheel "$USERNAME"
+fi
+
+log "Installing Xorg display server and Intel video drivers..."
+run_cmd sudo pacman -S --needed xorg-server xorg-apps xf86-video-intel mesa
+
+log "Installing KDE Plasma desktop and SDDM..."
+run_cmd sudo pacman -S --needed plasma-desktop sddm plasma xdg-user-dirs
+run_cmd sudo systemctl enable sddm.service
+run_cmd sudo systemctl enable NetworkManager.service
+run_cmd sudo pacman -Sy archlinux-keyring
+
+log "Running Stage 4 package installation (applications.sh)..."
+if [[ "$DRY_RUN" == "true" ]]; then
+    run_cmd bash "$SCRIPT_DIR/applications.sh" --dry-run
+else
+    bash "$SCRIPT_DIR/applications.sh"
+fi
+
+log "Stage 3 complete. Reboot when ready."

@@ -1,114 +1,88 @@
+#!/usr/bin/env bash
+# File: InstallPt2.sh
+# Stage 2 (Chroot): Timezone, localization, GRUB EFI bootloader, os-prober, and Intel microcode.
+
+set -euo pipefail
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="$(dirname "$SCRIPT_DIR")/config"
-#!/bin/env bash
-# File : InstallPt2.sh
 
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/common.sh"
 
-echo "--------------------------------------------------------------------------------------------------------------------------"
-echo ""
-echo "							ARCH CHROOT 								"
-echo ""
-echo "---------------------------------------------------------------------------------------------------------------------------"
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
 
+Stage 2 Arch Linux installation inside arch-chroot /mnt.
+Reads timezone, locale, hostname, and bootloader settings from config/install.env.
 
-echo "TIME ZONE"
+Options:
+  -n, --dry-run   Print commands without executing them
+  -h, --help      Show this help message and exit
+EOF
+}
 
-ln -sf /usr/share/zoneinfo/Asia/Kolkata /etc/localtime
+parse_common_args usage "$@"
+load_config "$CONFIG_DIR/install.env"
 
-echo Run hwclock to generate /etc/adjtime
+TIMEZONE="${TIMEZONE:-Asia/Kolkata}"
+LOCALE="${LOCALE:-en_US.UTF-8}"
+HOSTNAME="${HOSTNAME:-anonymous}"
+BOOTLOADER_ID="${BOOTLOADER_ID:-Arch}"
+ENABLE_OS_PROBER="${ENABLE_OS_PROBER:-true}"
+EFI_PART="${EFI_PART:-/dev/sda1}"
 
-sleep 1 
+log "Configuring timezone ($TIMEZONE) and hardware clock..."
+run_cmd ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
+run_cmd hwclock --systohc
 
-hwclock --systohc
+log "Configuring localization ($LOCALE)..."
+run_cmd cp "$CONFIG_DIR/locale.gen" /etc/
+run_cmd locale-gen
+if [[ "$DRY_RUN" == "true" ]]; then
+    printf '[DRY-RUN] printf "LANG=%s\\n" > /etc/locale.conf\n' "$LOCALE"
+else
+    printf 'LANG=%s\n' "$LOCALE" > /etc/locale.conf
+    cat /etc/locale.conf
+fi
 
-echo "Localization " 
+log "Configuring hostname ($HOSTNAME) and hosts..."
+if [[ "$DRY_RUN" == "true" ]]; then
+    printf '[DRY-RUN] printf "%s\\n" > /etc/hostname\n' "$HOSTNAME"
+else
+    printf '%s\n' "$HOSTNAME" > /etc/hostname
+    cat /etc/hostname
+fi
+run_cmd cp "$CONFIG_DIR/hosts" /etc/
+if [[ "$DRY_RUN" != "true" ]]; then
+    cat /etc/hosts
+fi
 
-echo Uncomment en_US.UTF-8 UTF-8
+log "Set root password:"
+run_cmd passwd
 
+log "Installing GRUB, EFI boot manager, and Intel microcode..."
+BOOT_PKGS=(grub efibootmgr intel-ucode)
+if [[ "$ENABLE_OS_PROBER" == "true" ]]; then
+    BOOT_PKGS+=(os-prober)
+fi
+run_cmd pacman -S --needed "${BOOT_PKGS[@]}"
 
-sleep 4
+if [[ "$ENABLE_OS_PROBER" == "true" ]]; then
+    run_cmd os-prober || warn "os-prober returned non-zero (no other OS detected)"
+fi
 
+run_cmd grub-install --target=x86_64-efi --efi-directory=/boot/ --bootloader-id="$BOOTLOADER_ID"
 
-cp "$CONFIG_DIR/locale.gen" /etc/
+if [[ -n "$EFI_PART" ]]; then
+    run_cmd mkdir -p /mnt2
+    run_cmd mount "$EFI_PART" /mnt2
+fi
 
-echo "TO GENERATE LOCALE"
+run_cmd grub-mkconfig -o /boot/grub/grub.cfg
 
-sleep 4
+log "Enabling NetworkManager..."
+run_cmd systemctl enable NetworkManager.service
 
-locale-gen
-
-echo "Create The Locale.conf and set Lang Accordingly "
-
-cp "$CONFIG_DIR/locale.conf" /etc/
-
-cat /etc/locale.conf
-sleep 3
-echo ""
-
-echo "CREATE HOSTNAME FILE "
-
-cp "$CONFIG_DIR/hostname" /etc/
-
-cat /etc/hostname
-
-sleep 4 
-
-
-echo "CREATE HOSTS FILE "
-cp "$CONFIG_DIR/hosts" /etc/
-cat /etc/hosts
-sleep  4 
-
-echo "---------------------------------------------------"
-echo ""
-echo "			ENTER ROOT PASSWORD :		"
-echo ""
-echo "---------------------------------------------------"
-
-passwd
-
-echo "---------------------------------------------------------------------------------------------"
-
-echo "						BOOTLOADER 					   "
-echo ""
-echo "----------------------------------------------------------------------------------------------"
-
-
-pacman -S grub efibootmgr os-prober 
-os-prober
-
-grub-install --target=x86_64-efi --efi-directory=/boot/ --bootloader-id=Arch
-mkdir /mnt2
-fdisk -l
-read -p "Enter Name Of the EFI Partition [for example /dev/sda1 ] :  " efi_part
-mount $efi_part  /mnt2
-grub-mkconfig -o /boot/grub/grub.cfg
-
-echo "------------------------------------------------------------------------------------------"
-echo ""
-echo "					MICROCODE 						"
-echo ""
-echo "-------------------------------------------------------------------------------------------"
-
-echo For Intel Processors
-pacman -S intel-ucode
-
-
-
-grub-mkconfig -o /boot/grub/grub.cfg
-
-echo "------------------------------------------------------------------------------------------------------------------------"
-echo ""
-echo "							REBOOT									"
-echo ""
-echo "----------------------------------------------------------------------------------------------------------------------------"
-
-
-systemctl enable NetworkManager.service
-
-
-
-
-echo Reboot now 
-echo Enter exit or ctrl-d , then enter reboot and then remove the installation media
-
+log "Chroot setup complete. Exit chroot, reboot, and remove the installation media."
