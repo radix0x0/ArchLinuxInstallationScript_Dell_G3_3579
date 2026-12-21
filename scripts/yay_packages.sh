@@ -24,5 +24,7 @@ sudo systemctl start systemd-resolved.service
 sudo systemctl enable systemd-resolved.service
 sudo systemctl start bluetooth.service
 sudo systemctl enable bluetooth.service 
-sudo cp client.conf /etc/openvpn/client/
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_DIR="$(dirname "$SCRIPT_DIR")/config"
+sudo cp "$CONFIG_DIR/client.conf" /etc/openvpn/client/
 sudo systemctl enable sddm.service 

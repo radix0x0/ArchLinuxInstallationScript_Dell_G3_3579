@@ -131,7 +131,10 @@ echo ""
 echo "---------------------------------------------------------------------------------------------------------------------------"
 
 
-cp applications.sh  hostname  hosts  InstallPt1.sh InstallPt2.sh  locale.conf  recommend.sh  client.conf locale.gen    /mnt/root  
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+mkdir -p /mnt/root/arch-install
+cp -r "$ROOT_DIR/scripts" "$ROOT_DIR/config" /mnt/root/arch-install/  
 
 echo "Now Check What Should be done "
 

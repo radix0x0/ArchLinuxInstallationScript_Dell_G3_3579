@@ -1,3 +1,5 @@
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_DIR="$(dirname "$SCRIPT_DIR")/config"
 #!/bin/env bash
 # File : InstallPt2.sh
 
@@ -27,7 +29,7 @@ echo Uncomment en_US.UTF-8 UTF-8
 sleep 4
 
 
-cp locale.gen /etc/
+cp "$CONFIG_DIR/locale.gen" /etc/
 
 echo "TO GENERATE LOCALE"
 
@@ -37,7 +39,7 @@ locale-gen
 
 echo "Create The Locale.conf and set Lang Accordingly "
 
-cp locale.conf /etc/
+cp "$CONFIG_DIR/locale.conf" /etc/
 
 cat /etc/locale.conf
 sleep 3
@@ -45,7 +47,7 @@ echo ""
 
 echo "CREATE HOSTNAME FILE "
 
-cp hostname /etc/
+cp "$CONFIG_DIR/hostname" /etc/
 
 cat /etc/hostname
 
@@ -53,7 +55,7 @@ sleep 4
 
 
 echo "CREATE HOSTS FILE "
-cp hosts /etc/
+cp "$CONFIG_DIR/hosts" /etc/
 cat /etc/hosts
 sleep  4 
 

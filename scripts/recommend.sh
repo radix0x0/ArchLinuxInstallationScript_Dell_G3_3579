@@ -116,7 +116,8 @@ sudo pacman -Sy archlinux-keyring
 
 
 
-./applications.sh
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+bash "$SCRIPT_DIR/applications.sh"
 
 echo "Reboot Now Or Install More Stuff "
 sleep 2
