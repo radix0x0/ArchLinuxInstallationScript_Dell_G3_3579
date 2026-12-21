@@ -1,6 +1,21 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg">
+    <img alt="Arch Dell G3 3579" src="./assets/banner-dark.svg" width="100%">
+  </picture>
+</div>
+
 # ArchLinuxInstallationScript_Dell_G3_3579
 
 Arch Linux installation scripts and configuration profile tailored for the **Dell G3 3579** (Intel Coffee Lake + NVIDIA Optimus hybrid graphics), supporting both dual-boot standard partitioning and **LUKS2 + LVM + TPM2 PIN** full-disk encryption.
+
+
+## Live Dry-Run Preview
+
+<p align="center">
+  <img src="./assets/demo-preview.svg" alt="Arch Dell G3 3579 — Live Dry-Run Preview" width="100%">
+</p>
 
 ## Architecture
 
